@@ -1,0 +1,16 @@
+# Build output
+**/bin/
+**/obj/
+
+# IDE user files
+.vs/
+.vscode/
+*.user
+*.suo
+
+# Local translation-pack examples, not part of the loader
+Sample/
+
+# OS metadata
+.DS_Store
+Thumbs.db
