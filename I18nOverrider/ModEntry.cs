@@ -1,6 +1,3 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using StardewModdingAPI;
@@ -27,32 +24,32 @@ namespace I18nOverrider
         /// <param name="helper">对象 helper 提供用于编写模组的简化接口</param>
         public override void Entry(IModHelper helper)
         {
-            bool hasTargets = this.LoadTranslationPacks(helper);
+            bool hasTargets = LoadTranslationPacks(helper);
             if (!hasTargets)
             {
-                this.Monitor.Log("No usable translation packs were found; translation overrides are disabled.", LogLevel.Warn);
+                Monitor.Log("No usable translation packs were found; translation overrides are disabled.", LogLevel.Warn);
                 return;
             }
 
-            this.TryInstallPatch();
+            TryInstallPatch();
         }
 
         /// <summary>Release the Harmony patches when the game exits.</summary>
         /// <param name="disposing">Whether the instance is being disposed explicitly.</param>
         protected override void Dispose(bool disposing)
         {
-            if (disposing && this._harmony is not null)
+            if (disposing && _harmony is not null)
             {
                 try
                 {
-                    this._harmony.UnpatchAll(this._harmony.Id);
+                    _harmony.UnpatchAll(_harmony.Id);
                 }
                 catch (Exception ex)
                 {
-                    this.Monitor?.Log($"Failed to remove the translation override patches. Technical details: {ex.Message}", LogLevel.Warn);
+                    Monitor?.Log($"Failed to remove the translation override patches. Technical details: {ex.Message}", LogLevel.Warn);
                 }
 
-                this._harmony = null;
+                _harmony = null;
             }
 
             base.Dispose(disposing);
@@ -74,8 +71,8 @@ namespace I18nOverrider
             }
             catch (Exception ex)
             {
-                this.Monitor.Log($"Failed to discover the loader's content packs. Technical details: {ex}", LogLevel.Error);
-                TranslationPatch.Configure(this.Monitor, new Dictionary<string, IContentPack[]>(), Array.Empty<string>());
+                Monitor.Log($"Failed to discover the loader's content packs. Technical details: {ex}", LogLevel.Error);
+                TranslationPatch.Configure(Monitor, new Dictionary<string, IContentPack[]>(), Array.Empty<string>());
                 return false;
             }
 
@@ -93,16 +90,16 @@ namespace I18nOverrider
 
             foreach (IContentPack pack in packs)
             {
-                string? targetId = this.GetTargetModId(pack);
+                string? targetId = GetTargetModId(pack);
                 if (targetId is null)
                 {
                     skipped++;
                     continue;
                 }
 
-                if (string.Equals(targetId, this.ModManifest.UniqueID, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(targetId, ModManifest.UniqueID, StringComparison.OrdinalIgnoreCase))
                 {
-                    this.Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets the loader itself; ignoring it.", LogLevel.Warn);
+                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets the loader itself; ignoring it.", LogLevel.Warn);
                     skipped++;
                     continue;
                 }
@@ -110,14 +107,14 @@ namespace I18nOverrider
                 IModInfo? targetInfo = helper.ModRegistry.Get(targetId);
                 if (targetInfo is null)
                 {
-                    this.Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets '{targetId}', but that mod isn't loaded. The pack is ignored.", LogLevel.Warn);
+                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets '{targetId}', but that mod isn't loaded. The pack is ignored.", LogLevel.Warn);
                     skipped++;
                     continue;
                 }
 
                 if (targetInfo.IsContentPack)
                 {
-                    this.Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets content pack '{targetId}'. Content packs don't request translations, so this pack is ignored.", LogLevel.Warn);
+                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets content pack '{targetId}'. Content packs don't request translations, so this pack is ignored.", LogLevel.Warn);
                     skipped++;
                     continue;
                 }
@@ -141,13 +138,13 @@ namespace I18nOverrider
                 if (targetPacks.Count > 1)
                 {
                     string order = string.Join(", ", targetPacks.Select(pack => pack.Manifest.UniqueID));
-                    this.Monitor.Log($"Multiple translation packs target '{targetId}'. Precedence order: {order}. The first pack with a value wins.", LogLevel.Info);
+                    Monitor.Log($"Multiple translation packs target '{targetId}'. Precedence order: {order}. The first pack with a value wins.", LogLevel.Info);
                 }
             }
 
-            TranslationPatch.Configure(this.Monitor, finalMap, ownedPackIds);
+            TranslationPatch.Configure(Monitor, finalMap, ownedPackIds);
 
-            this.Monitor.Log($"Discovered {packs.Length} owned content pack(s); {finalMap.Count} target mod(s) have overrides; {skipped} pack(s) skipped.", LogLevel.Info);
+            Monitor.Log($"Discovered {packs.Length} owned content pack(s); {finalMap.Count} target mod(s) have overrides; {skipped} pack(s) skipped.", LogLevel.Info);
             return finalMap.Count > 0;
         }
 
@@ -163,21 +160,21 @@ namespace I18nOverrider
             }
             catch (Exception ex)
             {
-                this.Monitor.Log($"Can't read the manifest for content pack '{pack.Manifest.UniqueID}'. Technical details: {ex.Message}", LogLevel.Error);
+                Monitor.Log($"Can't read the manifest for content pack '{pack.Manifest.UniqueID}'. Technical details: {ex.Message}", LogLevel.Error);
                 return null;
             }
 
             string? targetId = manifest?.Custom?.I18nOverrider?.TargetModID;
             if (string.IsNullOrWhiteSpace(targetId))
             {
-                this.Monitor.Log($"Content pack '{pack.Manifest.UniqueID}' doesn't declare Custom.I18nOverrider.TargetModID; ignoring it.", LogLevel.Warn);
+                Monitor.Log($"Content pack '{pack.Manifest.UniqueID}' doesn't declare Custom.I18nOverrider.TargetModID; ignoring it.", LogLevel.Warn);
                 return null;
             }
 
             targetId = targetId.Trim();
             if (targetId.Contains(',') || targetId.Contains(';'))
             {
-                this.Monitor.Log($"Content pack '{pack.Manifest.UniqueID}' declares more than one target mod ID ('{targetId}'). Only a single target is supported; ignoring it.", LogLevel.Warn);
+                Monitor.Log($"Content pack '{pack.Manifest.UniqueID}' declares more than one target mod ID ('{targetId}'). Only a single target is supported; ignoring it.", LogLevel.Warn);
                 return null;
             }
 
@@ -193,7 +190,7 @@ namespace I18nOverrider
                 Type? helperType = typeof(Mod).Assembly.GetType(TranslationHelperTypeName, throwOnError: false);
                 if (helperType is null)
                 {
-                    this.Monitor.Log($"Couldn't find SMAPI's translation helper type '{TranslationHelperTypeName}'; translation overrides are disabled.", LogLevel.Error);
+                    Monitor.Log($"Couldn't find SMAPI's translation helper type '{TranslationHelperTypeName}'; translation overrides are disabled.", LogLevel.Error);
                     return false;
                 }
 
@@ -201,13 +198,13 @@ namespace I18nOverrider
                 MethodInfo? getTokensMethod = helperType.GetMethod("Get", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string), typeof(object) }, modifiers: null);
                 if (getMethod is null || getTokensMethod is null)
                 {
-                    this.Monitor.Log($"Couldn't find both TranslationHelper.Get overloads; translation overrides are disabled.", LogLevel.Error);
+                    Monitor.Log($"Couldn't find both TranslationHelper.Get overloads; translation overrides are disabled.", LogLevel.Error);
                     return false;
                 }
 
                 HarmonyMethod postfix = CreatePatchMethod(nameof(TranslationPatch.Postfix));
                 HarmonyMethod postfixWithTokens = CreatePatchMethod(nameof(TranslationPatch.PostfixWithTokens));
-                Harmony harmony = new(this.ModManifest.UniqueID);
+                Harmony harmony = new(ModManifest.UniqueID);
 
                 try
                 {
@@ -216,18 +213,18 @@ namespace I18nOverrider
                 }
                 catch
                 {
-                    this.TryUnpatch(harmony, getMethod);
-                    this.TryUnpatch(harmony, getTokensMethod);
+                    TryUnpatch(harmony, getMethod);
+                    TryUnpatch(harmony, getTokensMethod);
                     throw;
                 }
 
-                this._harmony = harmony;
-                this.Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get(string) and TranslationHelper.Get(string, object).", LogLevel.Trace);
+                _harmony = harmony;
+                Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get(string) and TranslationHelper.Get(string, object).", LogLevel.Trace);
                 return true;
             }
             catch (Exception ex)
             {
-                this.Monitor.Log($"Failed to install the translation override patch; translation overrides are disabled. Technical details: {ex}", LogLevel.Error);
+                Monitor.Log($"Failed to install the translation override patch; translation overrides are disabled. Technical details: {ex}", LogLevel.Error);
                 return false;
             }
         }
@@ -255,7 +252,7 @@ namespace I18nOverrider
             }
             catch (Exception ex)
             {
-                this.Monitor.Log($"Failed to roll back a Harmony patch on '{original.Name}'. Technical details: {ex.Message}", LogLevel.Warn);
+                Monitor.Log($"Failed to roll back a Harmony patch on '{original.Name}'. Technical details: {ex.Message}", LogLevel.Warn);
             }
         }
 

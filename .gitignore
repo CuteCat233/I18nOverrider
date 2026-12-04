@@ -14,3 +14,6 @@ Sample/
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Files used for AI
+IMPLEMENTATION.md
