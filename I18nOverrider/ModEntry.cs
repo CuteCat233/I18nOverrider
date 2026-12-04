@@ -196,30 +196,34 @@ namespace I18nOverrider
 
                 MethodInfo? getMethod = helperType.GetMethod("Get", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string) }, modifiers: null);
                 MethodInfo? getTokensMethod = helperType.GetMethod("Get", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string), typeof(object) }, modifiers: null);
-                if (getMethod is null || getTokensMethod is null)
+                MethodInfo? containsKeyMethod = helperType.GetMethod("ContainsKey", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string) }, modifiers: null);
+                if (getMethod is null || getTokensMethod is null || containsKeyMethod is null)
                 {
-                    Monitor.Log($"Couldn't find both TranslationHelper.Get overloads; translation overrides are disabled.", LogLevel.Error);
+                    Monitor.Log("Couldn't find all required TranslationHelper methods (Get overloads and ContainsKey); translation overrides are disabled.", LogLevel.Error);
                     return false;
                 }
 
                 HarmonyMethod postfix = CreatePatchMethod(nameof(TranslationPatch.Postfix));
                 HarmonyMethod postfixWithTokens = CreatePatchMethod(nameof(TranslationPatch.PostfixWithTokens));
+                HarmonyMethod containsKeyPostfix = CreatePatchMethod(nameof(TranslationPatch.ContainsKeyPostfix));
                 Harmony harmony = new(ModManifest.UniqueID);
 
                 try
                 {
                     harmony.Patch(getMethod, postfix: postfix);
                     harmony.Patch(getTokensMethod, postfix: postfixWithTokens);
+                    harmony.Patch(containsKeyMethod, postfix: containsKeyPostfix);
                 }
                 catch
                 {
                     TryUnpatch(harmony, getMethod);
                     TryUnpatch(harmony, getTokensMethod);
+                    TryUnpatch(harmony, containsKeyMethod);
                     throw;
                 }
 
                 _harmony = harmony;
-                Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get(string) and TranslationHelper.Get(string, object).", LogLevel.Trace);
+                Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get(string), Get(string, object), and ContainsKey(string).", LogLevel.Trace);
                 return true;
             }
             catch (Exception ex)

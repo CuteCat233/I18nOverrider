@@ -83,6 +83,26 @@ namespace I18nOverrider
             }
         }
 
+        /// <summary>Apply overrides for the <c>ContainsKey(string)</c> method.</summary>
+        /// <param name="__instance">The translation helper instance.</param>
+        /// <param name="key">The translation key.</param>
+        /// <param name="__result">The original result, set to <c>true</c> if an override is found.</param>
+        public static void ContainsKeyPostfix(object __instance, string key, ref bool __result)
+        {
+            try
+            {
+                if (__result || IsResolving || __instance is not ITranslationHelper helper || key is null)
+                    return;
+
+                if (Resolve(helper, key, tokens: null) is not null)
+                    __result = true;
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+            }
+        }
+
 
         /*********
         ** Private methods
