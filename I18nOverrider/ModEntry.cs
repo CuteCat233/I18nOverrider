@@ -84,7 +84,14 @@ namespace I18nOverrider
             if (_helper is null)
                 return;
 
-            new GmcmIntegration(this, _helper, _config, _packsByTarget, this.ApplyOrder).Register();
+            try
+            {
+                new GmcmIntegration(this, _helper, _config, _packsByTarget, this.ApplyOrder).Register();
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Couldn't register the config menu; the mod will keep working without it. Technical details: {ex}", LogLevel.Warn);
+            }
         }
 
         /// <summary>Read the mod configuration, normalizing the order keys.</summary>

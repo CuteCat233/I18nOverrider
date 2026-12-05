@@ -1,0 +1,6 @@
+{
+  "config.note": "保存关闭后生效，部分模组需重启游戏生效。",
+  "config.section.target": "目标：{{name}}",
+  "config.rank.highest": "{{rank}}（最高）",
+  "config.rank.lowest": "{{rank}}（最低）"
+}

@@ -57,6 +57,8 @@ namespace I18nOverrider
 
             api.Register(this.Mod.ModManifest, this.ResetConfig, this.SaveConfig);
 
+            api.AddParagraph(this.Mod.ModManifest, () => this.Helper.Translation.Get("config.note"));
+
             foreach (string targetId in this.PacksByTarget.Keys.OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 this.AddTarget(api, targetId);
 
@@ -79,7 +81,7 @@ namespace I18nOverrider
             List<OrderEntry> entries = OrderBuilder.Build(targetId, packs, this.Config);
             string[] ranks = Enumerable.Range(1, entries.Count).Select(p => p.ToString()).ToArray();
 
-            api.AddSectionTitle(this.Mod.ModManifest, () => $"目标：{targetName}", () => targetId);
+            api.AddSectionTitle(this.Mod.ModManifest, () => this.Helper.Translation.Get("config.section.target", new { name = targetName }), () => targetId);
 
             foreach (OrderEntry entry in entries)
             {
@@ -94,7 +96,7 @@ namespace I18nOverrider
                     name: () => candidateName,
                     tooltip: () => candidateTooltip,
                     allowedValues: ranks,
-                    formatAllowedValue: value => FormatRank(value, ranks.Length),
+                    formatAllowedValue: value => this.FormatRank(value, ranks.Length),
                     fieldId: $"order:{targetId}:{candidateId}"
                 );
             }
@@ -144,13 +146,16 @@ namespace I18nOverrider
         /// <summary>Format a rank for display.</summary>
         /// <param name="value">The rank value.</param>
         /// <param name="count">The number of candidates.</param>
-        private static string FormatRank(string value, int count)
+        private string FormatRank(string value, int count)
         {
+            if (count <= 1)
+                return value;
+
             if (value == "1")
-                return $"{value}（最高）";
+                return this.Helper.Translation.Get("config.rank.highest", new { rank = value });
 
             if (value == count.ToString())
-                return $"{value}（最低）";
+                return this.Helper.Translation.Get("config.rank.lowest", new { rank = value });
 
             return value;
         }
@@ -170,5 +175,6 @@ namespace I18nOverrider
         }
     }
 }
+
 
 

@@ -1,0 +1,6 @@
+{
+  "config.note": "Takes effect after saving and closing. Some mods need a game restart.",
+  "config.section.target": "Target: {{name}}",
+  "config.rank.highest": "{{rank}} (highest)",
+  "config.rank.lowest": "{{rank}} (lowest)"
+}
