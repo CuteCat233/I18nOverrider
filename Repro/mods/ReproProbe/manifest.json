@@ -1,9 +1,0 @@
-{
-  "Name": "I18nOverrider Repro Probe",
-  "Author": "I18nOverrider",
-  "Version": "1.0.0",
-  "Description": "Logs whether the repro Content Patcher text was replaced by the translation pack.",
-  "UniqueID": "Repro.I18nProbe",
-  "EntryDll": "ReproProbe.dll",
-  "MinimumApiVersion": "4.0.0"
-}

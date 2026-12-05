@@ -18,5 +18,5 @@ Thumbs.db
 # Files used for AI
 IMPLEMENTATION.md
 
-# Repro launcher artifacts
-Repro/runtime-mods/
+# Test Repro
+Repro/
