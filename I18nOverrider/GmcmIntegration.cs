@@ -77,11 +77,6 @@ namespace I18nOverrider
             string targetName = targetInfo?.Manifest.Name ?? targetId;
 
             List<OrderEntry> entries = OrderBuilder.Build(targetId, packs, this.Config);
-            Dictionary<string, string> names = entries.ToDictionary(
-                entry => entry.Id,
-                entry => entry.IsSelf ? targetName : entry.Pack!.Manifest.Name,
-                StringComparer.OrdinalIgnoreCase
-            );
             string[] ranks = Enumerable.Range(1, entries.Count).Select(p => p.ToString()).ToArray();
 
             api.AddSectionTitle(this.Mod.ModManifest, () => $"目标：{targetName}", () => targetId);
@@ -89,24 +84,20 @@ namespace I18nOverrider
             foreach (OrderEntry entry in entries)
             {
                 string candidateId = entry.Id;
-                string candidateName = names[candidateId];
+                string candidateName = entry.IsSelf ? targetName : entry.Pack!.Manifest.Name;
+                string candidateTooltip = entry.IsSelf ? targetId : candidateId;
 
                 api.AddTextOption(
                     mod: this.Mod.ModManifest,
                     getValue: () => this.GetRank(targetId, candidateId).ToString(),
                     setValue: value => this.SetRank(targetId, candidateId, value),
                     name: () => candidateName,
-                    tooltip: () => candidateId,
+                    tooltip: () => candidateTooltip,
                     allowedValues: ranks,
                     formatAllowedValue: value => FormatRank(value, ranks.Length),
                     fieldId: $"order:{targetId}:{candidateId}"
                 );
             }
-
-            api.AddParagraph(
-                this.Mod.ModManifest,
-                () => "当前顺序：" + string.Join(" → ", this.GetOrder(targetId).Select(id => GetDisplayName(names, id)))
-            );
         }
 
         /// <summary>Get the current candidate order for a target.</summary>
@@ -164,13 +155,6 @@ namespace I18nOverrider
             return value;
         }
 
-        /// <summary>Get the display name for a candidate ID.</summary>
-        /// <param name="names">The display names indexed by candidate ID.</param>
-        /// <param name="id">The candidate ID.</param>
-        private static string GetDisplayName(Dictionary<string, string> names, string id)
-        {
-            return names.TryGetValue(id, out string? name) ? name : id;
-        }
 
         /// <summary>Reset the order settings to their defaults.</summary>
         private void ResetConfig()
@@ -186,3 +170,5 @@ namespace I18nOverrider
         }
     }
 }
+
+
