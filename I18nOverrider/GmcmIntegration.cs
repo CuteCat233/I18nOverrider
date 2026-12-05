@@ -29,6 +29,9 @@ namespace I18nOverrider
         /// <summary>Rebuild the translation lookup after the order changes.</summary>
         private readonly Action ApplyOrder;
 
+        /// <summary>The rank the user selected for each candidate, applied when the menu is saved.</summary>
+        private readonly Dictionary<string, Dictionary<string, int>> PendingRanks = new(StringComparer.OrdinalIgnoreCase);
+
 
         /*********
         ** Public methods
@@ -121,7 +124,7 @@ namespace I18nOverrider
             return index + 1;
         }
 
-        /// <summary>Move a candidate to a new rank.</summary>
+        /// <summary>Record the rank the user selected for a candidate, applied when the menu is saved.</summary>
         /// <param name="targetId">The target mod's unique ID.</param>
         /// <param name="candidateId">The candidate's unique ID.</param>
         /// <param name="rawRank">The new one-based rank.</param>
@@ -130,17 +133,13 @@ namespace I18nOverrider
             if (!int.TryParse(rawRank, out int rank))
                 return;
 
-            List<string> order = this.GetOrder(targetId);
-            int index = order.FindIndex(id => string.Equals(id, candidateId, StringComparison.OrdinalIgnoreCase));
-            if (index < 0)
-                return;
+            if (!this.PendingRanks.TryGetValue(targetId, out Dictionary<string, int>? ranks))
+            {
+                ranks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                this.PendingRanks[targetId] = ranks;
+            }
 
-            order.RemoveAt(index);
-            rank = Math.Clamp(rank, 1, order.Count + 1);
-            order.Insert(rank - 1, candidateId);
-
-            this.Config.Order[targetId] = order.ToArray();
-            this.ApplyOrder();
+            ranks[candidateId] = rank;
         }
 
         /// <summary>Format a rank for display.</summary>
@@ -164,17 +163,46 @@ namespace I18nOverrider
         /// <summary>Reset the order settings to their defaults.</summary>
         private void ResetConfig()
         {
+            this.PendingRanks.Clear();
             this.Config.Order.Clear();
             this.ApplyOrder();
         }
 
-        /// <summary>Save the configuration to disk.</summary>
+        /// <summary>Apply the ranks selected in the menu, then save the configuration to disk.</summary>
         private void SaveConfig()
         {
+            this.ApplyPendingRanks();
             this.Helper.WriteConfig(this.Config);
+        }
+
+        /// <summary>Apply the pending ranks, breaking ties by unique ID.</summary>
+        private void ApplyPendingRanks()
+        {
+            foreach ((string targetId, Dictionary<string, int> pending) in this.PendingRanks)
+            {
+                List<string> current = this.GetOrder(targetId);
+                string[] ordered = current
+                    .Select((id, index) => new
+                    {
+                        Id = id,
+                        Rank = Math.Clamp(pending.TryGetValue(id, out int rank) ? rank : index + 1, 1, current.Count),
+                        IsSelf = string.Equals(id, OrderBuilder.SelfId, StringComparison.OrdinalIgnoreCase)
+                    })
+                    .OrderBy(entry => entry.Rank)
+                    .ThenBy(entry => entry.IsSelf) // the target's own text goes last when ranks tie
+                    .ThenBy(entry => entry.Id, StringComparer.OrdinalIgnoreCase)
+                    .Select(entry => entry.Id)
+                    .ToArray();
+
+                this.Config.Order[targetId] = ordered;
+            }
+
+            this.PendingRanks.Clear();
+            this.ApplyOrder();
         }
     }
 }
+
 
 
 

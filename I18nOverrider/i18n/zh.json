@@ -1,5 +1,5 @@
 {
-  "config.note": "保存关闭后生效，部分模组需重启游戏生效。",
+  "config.note": "保存关闭后生效，部分模组需重启游戏生效。名次相同时按 UniqueID 排序，@self 排最后。",
   "config.section.target": "目标：{{name}}",
   "config.rank.highest": "{{rank}}（最高）",
   "config.rank.lowest": "{{rank}}（最低）"

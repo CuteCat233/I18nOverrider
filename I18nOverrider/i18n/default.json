@@ -1,5 +1,5 @@
 {
-  "config.note": "Takes effect after saving and closing. Some mods need a game restart.",
+  "config.note": "Takes effect after saving and closing; some mods need a game restart. When ranks are equal, they are sorted by unique ID (the mod's own text goes last).",
   "config.section.target": "Target: {{name}}",
   "config.rank.highest": "{{rank}} (highest)",
   "config.rank.lowest": "{{rank}} (lowest)"
