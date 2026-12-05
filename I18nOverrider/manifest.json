@@ -1,7 +1,7 @@
 {
   "Name": "I18n Overrider",
   "Author": "CuteCat233",
-  "Version": "1.1.0",
+  "Version": "1.2.0",
   "Description": "Allows translation content packs to override another mod's i18n text.",
   "UniqueID": "CuteCat233.I18nOverrider",
   "EntryDll": "I18nOverrider.dll",

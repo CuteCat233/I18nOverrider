@@ -5,6 +5,7 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 ## 功能
 
 - 翻译包声明目标模组后，只覆盖该模组的文本，其他模组不受影响。
+- 目标可以是普通模组，也可以是**内容包**（例如 Content Patcher 内容包）；内容包只覆盖它通过 `{{i18n}}` 令牌读取的文本。
 - 按游戏当前语言读取翻译文本；没有可用文本时，保持目标模组原文。
 - 支持 `{{token}}` 占位符，例如 `{{optionName}}`。
 - 兼容目标模组先用 `ContainsKey` 判断翻译是否存在、再调用 `Get` 的写法。
@@ -49,13 +50,31 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 }
 ```
 
-`TargetModID` 必须与目标模组 `manifest.json` 中的 `UniqueID` 一致。可以使用 `default.json` 提供回退文本。
+`TargetModID` 必须与目标模组 `manifest.json` 中的 `UniqueID` 一致，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。可以使用 `default.json` 提供回退文本。
+
+## 覆盖内容包（Content Patcher）
+
+内容包本身没有代码，它的文本只有在被 `{{i18n: key}}` 令牌读取时才会经过 SMAPI 翻译接口：
+
+```json
+{
+  "Action": "EditData",
+  "Target": "Data/Events/Town",
+  "Entries": {
+    "MyMod.Event/t 600 2600": "continue/speak Abigail \"{{i18n: event.line}}\"/end"
+  }
+}
+```
+
+此时 Content Patcher 会用**该内容包自己的**翻译助手读取 `event.line`，I18n Overrider 可以拦截并替换这个结果。翻译包里写相同的键即可。
+
+注意这只对 `{{i18n}}` 生效：直接写死在 `content.json` 里的事件文本、对话文本没有翻译键，无法被覆盖。
 
 ## 注意事项
 
-- 目标模组必须已安装；目标未安装时，对应翻译包会被忽略。
+- 目标模组（或内容包）必须已加载；目标未加载时，对应翻译包会被忽略。
 - 会改变按翻译键获取到的文本以及 `ContainsKey` 的结果；不会改变 `GetKeys`、`GetTranslations` 等翻译列表查询结果。
-- 只处理使用 SMAPI 翻译接口的文本；游戏本体文本或未使用该接口的文本不会被覆盖。
+- 只处理使用 SMAPI 翻译接口的文本；游戏本体文本、`Strings/*` 数据或未使用该接口的文本不会被覆盖。
 - 目标模组如果在启动时缓存了文本，覆盖可能不会生效。
 - 新增或删除翻译包后需要重启游戏。
 - 多个翻译包指向同一目标时，会按翻译包 `UniqueID` 排序，使用第一个有可用文本的包。

@@ -1,0 +1,15 @@
+{
+  "Name": "I18nOverrider Repro Translation",
+  "Author": "I18nOverrider",
+  "Version": "1.0.0",
+  "Description": "Overrides the repro Content Patcher pack's {{i18n}} text.",
+  "UniqueID": "Repro.I18nOverridePack",
+  "ContentPackFor": {
+    "UniqueID": "CuteCat233.I18nOverrider"
+  },
+  "Custom": {
+    "I18nOverrider": {
+      "TargetModID": "Repro.I18nCpPack"
+    }
+  }
+}

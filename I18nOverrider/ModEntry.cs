@@ -112,12 +112,10 @@ namespace I18nOverrider
                     continue;
                 }
 
+                // content pack targets are supported: Content Patcher resolves a pack's {{i18n}} tokens
+                // through that pack's own translation helper, so the same postfix can override them
                 if (targetInfo.IsContentPack)
-                {
-                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets content pack '{targetId}'. Content packs don't request translations, so this pack is ignored.", LogLevel.Warn);
-                    skipped++;
-                    continue;
-                }
+                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets content pack '{targetId}'. Only text the pack loads through {{i18n}} can be overridden.", LogLevel.Trace);
 
                 if (!packsByTarget.TryGetValue(targetId, out List<IContentPack>? targetPacks))
                 {
