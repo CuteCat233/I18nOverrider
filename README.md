@@ -30,6 +30,7 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
   "Version": "1.0.0",
   "Description": "目标模组的示例翻译。",
   "UniqueID": "YourName.ExampleTranslation",
+  "UpdateKeys": [],
   "ContentPackFor": {
     "UniqueID": "CuteCat233.I18nOverrider"
   },
@@ -50,7 +51,11 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 }
 ```
 
-`TargetModID` 必须与目标模组 `manifest.json` 中的 `UniqueID` 一致，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。可以使用 `default.json` 提供回退文本。
+文件名使用 SMAPI 的语言代码（`zh`、`de`、`pt-BR` 等），`default.json` 是所有语言都缺失时的回退文本。
+
+示例里的 `"UpdateKeys": []` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以改成自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409" ]`，SMAPI 会据此提示新版本。
+
+`TargetModID` 必须与目标模组 `manifest.json` 中的 `UniqueID` 一致，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。一个翻译包只能声明一个目标。
 
 ## 覆盖内容包（Content Patcher）
 
@@ -78,6 +83,7 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 - 目标模组如果在启动时缓存了文本，覆盖可能不会生效。
 - 新增或删除翻译包后需要重启游戏。
 - 多个翻译包指向同一目标时，会按翻译包 `UniqueID` 排序，使用第一个有可用文本的包。
+- 启动后可以在 SMAPI 日志里确认是否生效：`Discovered … target mod(s) have overrides` 表示已登记覆盖；`targets '…', but that mod isn't loaded` 表示 `TargetModID` 写错或目标未安装。
 
 ## 从源码构建
 

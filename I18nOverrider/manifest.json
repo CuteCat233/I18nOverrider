@@ -4,6 +4,7 @@
   "Version": "1.2.0",
   "Description": "Allows translation content packs to override another mod's i18n text.",
   "UniqueID": "CuteCat233.I18nOverrider",
+  "UpdateKeys": [ "Nexus:56409" ],
   "EntryDll": "I18nOverrider.dll",
   "MinimumApiVersion": "4.0.0"
 }
