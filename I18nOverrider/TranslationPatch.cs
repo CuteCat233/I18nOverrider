@@ -11,8 +11,11 @@ namespace I18nOverrider
         /// <summary>The loader's monitor, used for patch errors.</summary>
         private static IMonitor? Monitor;
 
-        /// <summary>The translation packs to apply, indexed by target mod ID.</summary>
-        private static IReadOnlyDictionary<string, IContentPack[]> PacksByTarget = new Dictionary<string, IContentPack[]>(StringComparer.OrdinalIgnoreCase);
+        /// <summary>
+        /// The candidates to check for each target, in lookup order. A <c>null</c> entry is the target
+        /// mod's own text; any other entry is a translation pack.
+        /// </summary>
+        private static IReadOnlyDictionary<string, IContentPack?[]> EntriesByTarget = new Dictionary<string, IContentPack?[]>(StringComparer.OrdinalIgnoreCase);
 
         /// <summary>The unique IDs of the loader's own translation packs.</summary>
         private static HashSet<string> OwnedPackIds = new(StringComparer.OrdinalIgnoreCase);
@@ -30,12 +33,12 @@ namespace I18nOverrider
         *********/
         /// <summary>Set the data used by the patches.</summary>
         /// <param name="monitor">The loader's monitor.</param>
-        /// <param name="packsByTarget">The translation packs to apply, indexed by target mod ID.</param>
+        /// <param name="entriesByTarget">The candidates for each target, in lookup order; a <c>null</c> entry is the target's own text.</param>
         /// <param name="ownedPackIds">The unique IDs of the loader's own translation packs.</param>
-        public static void Configure(IMonitor monitor, IReadOnlyDictionary<string, IContentPack[]> packsByTarget, IEnumerable<string> ownedPackIds)
+        public static void Configure(IMonitor monitor, IReadOnlyDictionary<string, IContentPack?[]> entriesByTarget, IEnumerable<string> ownedPackIds)
         {
             Monitor = monitor;
-            PacksByTarget = new Dictionary<string, IContentPack[]>(packsByTarget, StringComparer.OrdinalIgnoreCase);
+            EntriesByTarget = new Dictionary<string, IContentPack?[]>(entriesByTarget, StringComparer.OrdinalIgnoreCase);
             OwnedPackIds = new HashSet<string>(ownedPackIds, StringComparer.OrdinalIgnoreCase);
             ErrorCount = 0;
         }
@@ -119,14 +122,26 @@ namespace I18nOverrider
                 return null;
             if (OwnedPackIds.Contains(modId))
                 return null;
-            if (!PacksByTarget.TryGetValue(modId, out IContentPack[]? packs))
+            if (!EntriesByTarget.TryGetValue(modId, out IContentPack?[]? entries))
                 return null;
 
             IsResolving = true;
             try
             {
-                foreach (IContentPack pack in packs)
+                for (int i = 0; i < entries.Length; i++)
                 {
+                    IContentPack? pack = entries[i];
+
+                    // the target's own text: it wins only when this slot is reached and the target
+                    // really has a translation for the current language
+                    if (pack is null)
+                    {
+                        if (i == entries.Length - 1 || HasOwnCurrentLocaleText(helper, key))
+                            return null;
+
+                        continue;
+                    }
+
                     // the pack helper follows the game locale; skip it if it hasn't caught up yet
                     if (!string.Equals(pack.Translation.Locale, helper.Locale, StringComparison.OrdinalIgnoreCase))
                         continue;
@@ -145,6 +160,55 @@ namespace I18nOverrider
             }
 
             return null;
+        }
+
+        /// <summary>Get whether the target mod itself has a translation for the key in the game's current language (ignoring the default fallback).</summary>
+        /// <param name="helper">The target's translation helper.</param>
+        /// <param name="key">The translation key.</param>
+        private static bool HasOwnCurrentLocaleText(ITranslationHelper helper, string key)
+        {
+            IDictionary<string, Translation> defined;
+            try
+            {
+                defined = helper.GetInAllLocales(key, withFallback: false);
+            }
+            catch
+            {
+                return false;
+            }
+
+            string locale = helper.Locale;
+            if (string.IsNullOrEmpty(locale))
+                return HasLocale(defined, "default") || HasLocale(defined, "en");
+
+            // follow the same locale fallback chain SMAPI uses (zh-CN -> zh), but never accept default
+            while (!string.IsNullOrEmpty(locale))
+            {
+                if (string.Equals(locale, "default", StringComparison.OrdinalIgnoreCase))
+                    break;
+
+                if (HasLocale(defined, locale))
+                    return true;
+
+                int dash = locale.LastIndexOf('-');
+                locale = dash > 0 ? locale[..dash] : string.Empty;
+            }
+
+            return false;
+        }
+
+        /// <summary>Get whether a translation dictionary defines the given locale (case-insensitive).</summary>
+        /// <param name="translations">The translations indexed by locale.</param>
+        /// <param name="locale">The locale code to check.</param>
+        private static bool HasLocale(IDictionary<string, Translation> translations, string locale)
+        {
+            foreach (string key in translations.Keys)
+            {
+                if (string.Equals(key, locale, StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>Log a patch error without affecting the patched mod.</summary>

@@ -1,6 +1,7 @@
 using System.Reflection;
 using HarmonyLib;
 using StardewModdingAPI;
+using StardewModdingAPI.Events;
 
 namespace I18nOverrider
 {
@@ -16,6 +17,18 @@ namespace I18nOverrider
         /// <summary>The Harmony instance used for the translation patches.</summary>
         private Harmony? _harmony;
 
+        /// <summary>The mod helper.</summary>
+        private IModHelper? _helper;
+
+        /// <summary>The mod configuration.</summary>
+        private ModConfig _config = new();
+
+        /// <summary>The translation packs for each target, in default order.</summary>
+        private Dictionary<string, IContentPack[]> _packsByTarget = new(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The unique IDs of the loader's own translation packs.</summary>
+        private HashSet<string> _ownedPackIds = new(StringComparer.OrdinalIgnoreCase);
+
 
         /*********
         ** Public methods
@@ -24,14 +37,20 @@ namespace I18nOverrider
         /// <param name="helper">对象 helper 提供用于编写模组的简化接口</param>
         public override void Entry(IModHelper helper)
         {
-            bool hasTargets = LoadTranslationPacks(helper);
+            _helper = helper;
+            _config = this.LoadConfig(helper);
+
+            bool hasTargets = this.LoadTranslationPacks(helper);
             if (!hasTargets)
             {
                 Monitor.Log("No usable translation packs were found; translation overrides are disabled.", LogLevel.Warn);
                 return;
             }
 
-            TryInstallPatch();
+            if (!this.TryInstallPatch())
+                return;
+
+            helper.Events.GameLoop.GameLaunched += this.OnGameLaunched;
         }
 
         /// <summary>Release the Harmony patches when the game exits.</summary>
@@ -59,6 +78,43 @@ namespace I18nOverrider
         /*********
         ** Private methods
         *********/
+        /// <summary>Register the config menu once all mods are loaded.</summary>
+        private void OnGameLaunched(object? sender, GameLaunchedEventArgs e)
+        {
+            if (_helper is null)
+                return;
+
+            new GmcmIntegration(this, _helper, _config, _packsByTarget, this.ApplyOrder).Register();
+        }
+
+        /// <summary>Read the mod configuration, normalizing the order keys.</summary>
+        /// <param name="helper">The mod helper.</param>
+        private ModConfig LoadConfig(IModHelper helper)
+        {
+            ModConfig? config = null;
+            try
+            {
+                config = helper.ReadConfig<ModConfig>();
+            }
+            catch (Exception ex)
+            {
+                Monitor.Log($"Couldn't read config.json; using the default order. Technical details: {ex.Message}", LogLevel.Warn);
+            }
+
+            config ??= new ModConfig();
+            config.Order ??= new Dictionary<string, string[]>();
+
+            Dictionary<string, string[]> normalized = new(StringComparer.OrdinalIgnoreCase);
+            foreach ((string targetId, string[] order) in config.Order)
+            {
+                if (!string.IsNullOrWhiteSpace(targetId))
+                    normalized[targetId.Trim()] = order ?? Array.Empty<string>();
+            }
+
+            config.Order = normalized;
+            return config;
+        }
+
         /// <summary>Discover the loader's translation packs and build the target map.</summary>
         /// <param name="helper">The mod helper.</param>
         /// <returns>Returns whether at least one usable target was found.</returns>
@@ -72,7 +128,7 @@ namespace I18nOverrider
             catch (Exception ex)
             {
                 Monitor.Log($"Failed to discover the loader's content packs. Technical details: {ex}", LogLevel.Error);
-                TranslationPatch.Configure(Monitor, new Dictionary<string, IContentPack[]>(), Array.Empty<string>());
+                TranslationPatch.Configure(Monitor, new Dictionary<string, IContentPack?[]>(), Array.Empty<string>());
                 return false;
             }
 
@@ -90,7 +146,7 @@ namespace I18nOverrider
 
             foreach (IContentPack pack in packs)
             {
-                string? targetId = GetTargetModId(pack);
+                string? targetId = this.GetTargetModId(pack);
                 if (targetId is null)
                 {
                     skipped++;
@@ -126,24 +182,41 @@ namespace I18nOverrider
                 targetPacks.Add(pack);
             }
 
-            // sort each target's packs for a deterministic precedence
-            Dictionary<string, IContentPack[]> finalMap = new(StringComparer.OrdinalIgnoreCase);
+            // sort each target's packs by unique ID as the default order
+            this._ownedPackIds = ownedPackIds;
+            this._packsByTarget = new Dictionary<string, IContentPack[]>(StringComparer.OrdinalIgnoreCase);
             foreach ((string targetId, List<IContentPack> targetPacks) in packsByTarget)
             {
                 targetPacks.Sort((left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Manifest.UniqueID, right.Manifest.UniqueID));
-                finalMap[targetId] = targetPacks.ToArray();
+                this._packsByTarget[targetId] = targetPacks.ToArray();
 
                 if (targetPacks.Count > 1)
                 {
                     string order = string.Join(", ", targetPacks.Select(pack => pack.Manifest.UniqueID));
-                    Monitor.Log($"Multiple translation packs target '{targetId}'. Precedence order: {order}. The first pack with a value wins.", LogLevel.Info);
+                    Monitor.Log($"Multiple translation packs target '{targetId}'. Default precedence: {order}. The first pack with a value wins.", LogLevel.Info);
                 }
             }
 
-            TranslationPatch.Configure(Monitor, finalMap, ownedPackIds);
+            this.ApplyOrder();
 
-            Monitor.Log($"Discovered {packs.Length} owned content pack(s); {finalMap.Count} target mod(s) have overrides; {skipped} pack(s) skipped.", LogLevel.Info);
-            return finalMap.Count > 0;
+            Monitor.Log($"Discovered {packs.Length} owned content pack(s); {this._packsByTarget.Count} target mod(s) have overrides; {skipped} pack(s) skipped.", LogLevel.Info);
+            return this._packsByTarget.Count > 0;
+        }
+
+        /// <summary>Rebuild the lookup order (packs and the target's own text) from the configuration.</summary>
+        private void ApplyOrder()
+        {
+            Dictionary<string, IContentPack?[]> entriesByTarget = new(StringComparer.OrdinalIgnoreCase);
+            foreach ((string targetId, IContentPack[] packs) in _packsByTarget)
+            {
+                List<OrderEntry> entries = OrderBuilder.Build(targetId, packs, _config);
+                entriesByTarget[targetId] = entries.Select(entry => entry.Pack).ToArray();
+
+                string order = string.Join(" → ", entries.Select(entry => entry.IsSelf ? OrderBuilder.SelfId : entry.Id));
+                Monitor.Log($"Lookup order for '{targetId}': {order}.", LogLevel.Trace);
+            }
+
+            TranslationPatch.Configure(Monitor, entriesByTarget, _ownedPackIds);
         }
 
         /// <summary>Read a translation pack's target mod ID.</summary>
@@ -284,4 +357,3 @@ namespace I18nOverrider
         }
     }
 }
-
