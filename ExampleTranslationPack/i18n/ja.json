@@ -1,0 +1,4 @@
+{
+  "some.key": "翻訳テキスト",
+  "some.token.key": "こんにちは、{{name}}"
+}

@@ -1,0 +1,18 @@
+{
+    "Name": "Example Translation",
+    "Author": "YourName",
+    "Version": "1.0.0", // Any version
+    "Description": "Blah blah blah, just description of your translation mod.",
+    "UniqueID": "YourName.ExampleTranslation",
+    "UpdateKeys": [
+        "Nexus:???" // Optional, if you want to use Nexus Mods for updates
+    ],
+    "ContentPackFor": {
+        "UniqueID": "CuteCat233.I18nOverrider"
+    },
+    "Custom": {
+        "I18nOverrider": {
+            "TargetModID": "TargetMod.UniqueID" // The UniqueID of the mod you want to translate, see the mod's manifest.json for this value
+        }
+    }
+}

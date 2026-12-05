@@ -2,6 +2,10 @@
 
 I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖其他模组的翻译文本，而不需要修改目标模组。
 
+## 下载
+
+- [Nexus Mods](https://www.nexusmods.com/stardewvalley/mods/56409)
+
 ## 功能
 
 - 翻译包声明目标模组后，只覆盖该模组的文本，其他模组不受影响。
@@ -15,13 +19,31 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 ## 安装
 
 1. 安装 SMAPI 4.x。
-2. 下载并解压 I18n Overrider 到游戏的 `Mods/I18nOverrider` 文件夹。
+2. 解压 I18n Overrider 到游戏的 `Mods/I18nOverrider` 文件夹。
 3. 将翻译包解压到 `Mods` 下的任意位置。
 4. 启动游戏。
 
 ## 翻译包格式
 
-翻译包的 `manifest.json` 需要通过 `ContentPackFor` 指向加载器，并在 `Custom.I18nOverrider.TargetModID` 中声明目标模组：
+一个翻译包只需要两部分：`manifest.json` 和 `i18n` 文件夹。
+
+### 文件结构
+
+```
+Mods/
+└── ExampleTranslationPack/   （翻译包文件夹，名称任意，可放在 Mods 下任意位置）
+    ├── manifest.json         （声明 ContentPackFor 和 TargetModID）
+    └── i18n/
+        ├── zh.json           （中文）
+        ├── de.json           （德语）
+        └── pt-BR.json        （巴西葡萄牙语）
+```
+
+`i18n` 里每个文件对应一种语言，内容是一层扁平的 `"键": "文本"`，只放实际提供的语言文件。
+
+仓库根目录的 `ExampleTranslationPack/` 就是这套结构的最小模板：复制后改 `manifest.json` 的 `UniqueID`、`TargetModID`，再按语言填写 `i18n` 下的文件即可。模板里的 `TargetMod.UniqueID`、`Nexus:???` 都是占位符，记得替换。
+
+### manifest.json
 
 ```json
 {
@@ -36,11 +58,17 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
   },
   "Custom": {
     "I18nOverrider": {
-      "TargetModID": "spacechase0.GenericModConfigMenu"
+      "TargetModID": "TargetMod.ID"
     }
   }
 }
 ```
+
+- `ContentPackFor.UniqueID` 固定为 `CuteCat233.I18nOverrider`。
+- `Custom.I18nOverrider.TargetModID` 填目标模组的 `UniqueID`，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。一个翻译包只能声明一个目标。
+- `UpdateKeys` 留空 `[]` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以填写自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409" ]`，SMAPI 会据此提示新版本。
+
+### i18n 文本
 
 翻译文本放在翻译包自己的 `i18n` 文件夹中，例如 `i18n/zh.json`：
 
@@ -51,29 +79,16 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 }
 ```
 
-文件名使用 SMAPI 的语言代码（`zh`、`de`、`pt-BR` 等），`default.json` 是所有语言都缺失时的回退文本。
+- 文件名使用 SMAPI 的语言代码（`zh`、`de`、`pt-BR` 等）。
+- 键必须与目标模组读取的键一致。
+- 翻译包中**一定不要添加** `default.json`（它是所有语言的回退，会导致文本在其他语言下也生效）。
 
-示例里的 `"UpdateKeys": []` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以改成自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409" ]`，SMAPI 会据此提示新版本。
+## Content Patcher 覆盖
 
-`TargetModID` 必须与目标模组 `manifest.json` 中的 `UniqueID` 一致，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。一个翻译包只能声明一个目标。
+CP 内容包本身没有代码，文本只有在被 `{{i18n: key}}` 令牌读取时才会经过 SMAPI 翻译接口：
 
-## 覆盖内容包（Content Patcher）
-
-内容包本身没有代码，它的文本只有在被 `{{i18n: key}}` 令牌读取时才会经过 SMAPI 翻译接口：
-
-```json
-{
-  "Action": "EditData",
-  "Target": "Data/Events/Town",
-  "Entries": {
-    "MyMod.Event/t 600 2600": "continue/speak Abigail \"{{i18n: event.line}}\"/end"
-  }
-}
-```
-
-此时 Content Patcher 会用**该内容包自己的**翻译助手读取 `event.line`，I18n Overrider 可以拦截并替换这个结果。翻译包里写相同的键即可。
-
-注意这只对 `{{i18n}}` 生效：直接写死在 `content.json` 里的事件文本、对话文本没有翻译键，无法被覆盖。
+- 使用 `{{i18n}}` 的事件、对话文本：可以被覆盖。
+- 直接写死在 `content.json` 里的事件文本、对话文本：没有翻译键，无法覆盖。
 
 ## 注意事项
 
