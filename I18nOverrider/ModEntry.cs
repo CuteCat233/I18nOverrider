@@ -160,9 +160,14 @@ namespace I18nOverrider
                     continue;
                 }
 
-                if (string.Equals(targetId, ModManifest.UniqueID, StringComparison.OrdinalIgnoreCase))
+                // another I18n translation pack never requests its own translations; skip it to avoid recursion
+                if (ownedPackIds.Contains(targetId))
                 {
-                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets the loader itself; ignoring it.", LogLevel.Warn);
+                    if (string.Equals(targetId, pack.Manifest.UniqueID, StringComparison.OrdinalIgnoreCase))
+                        Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets itself; ignoring it.", LogLevel.Warn);
+                    else
+                        Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets another I18n translation pack '{targetId}'; ignoring it.", LogLevel.Warn);
+
                     skipped++;
                     continue;
                 }
@@ -175,9 +180,13 @@ namespace I18nOverrider
                     continue;
                 }
 
+                // the loader itself is a valid target for translating its own config menu
+                if (string.Equals(targetId, ModManifest.UniqueID, StringComparison.OrdinalIgnoreCase))
+                    Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets the loader itself; it can override I18n Overrider's own UI text.", LogLevel.Info);
+
                 // content pack targets are supported: Content Patcher resolves a pack's {{i18n}} tokens
                 // through that pack's own translation helper, so the same postfix can override them
-                if (targetInfo.IsContentPack)
+                else if (targetInfo.IsContentPack)
                     Monitor.Log($"Translation pack '{pack.Manifest.UniqueID}' targets content pack '{targetId}'. Only text the pack loads through {{i18n}} can be overridden.", LogLevel.Trace);
 
                 if (!packsByTarget.TryGetValue(targetId, out List<IContentPack>? targetPacks))

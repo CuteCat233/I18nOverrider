@@ -9,7 +9,7 @@ I18n Overrider 是一个 SMAPI 加载器模组，让翻译内容包可以覆盖�
 ## 功能
 
 - 翻译包声明目标模组后，只覆盖该模组的文本，其他模组不受影响。
-- 目标可以是普通模组，也可以是**内容包**（例如 Content Patcher 内容包）；内容包只覆盖它通过 `{{i18n}}` 令牌读取的文本。
+- 目标可以是普通模组、**内容包**（例如 Content Patcher 内容包），也可以是 **I18n Overrider 自身**；内容包只覆盖它通过 `{{i18n}}` 令牌读取的文本。
 - 按游戏当前语言读取翻译文本；没有可用文本时，保持目标模组原文。
 - 支持 `{{token}}` 占位符，例如 `{{optionName}}`。
 - 兼容目标模组先用 `ContainsKey` 判断翻译是否存在、再调用 `Get` 的写法。
@@ -66,7 +66,8 @@ Mods/
 ```
 
 - `ContentPackFor.UniqueID` 固定为 `CuteCat233.I18nOverrider`。
-- `Custom.I18nOverrider.TargetModID` 填目标模组的 `UniqueID`，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`）。一个翻译包只能声明一个目标。
+- `Custom.I18nOverrider.TargetModID` 填目标模组的 `UniqueID`，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`），或者指向加载器自身 `CuteCat233.I18nOverrider`。一个翻译包只能声明一个目标。
+- 指向加载器自身时，可以补充或覆盖 I18n Overrider 自己的菜单文本（键为 `config.note`、`config.section.target`、`config.rank.highest`、`config.rank.lowest`）。不能指向另一个 I18n 翻译包，也不能指向翻译包自己。
 - `UpdateKeys` 留空 `[]` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以填写自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409" ]`，SMAPI 会据此提示新版本。
 
 ### i18n 文本
@@ -110,6 +111,7 @@ CP 内容包本身没有代码，文本只有在被 `{{i18n: key}}` 令牌读取
 ## 注意事项
 
 - 目标模组（或内容包）必须已加载；目标未加载时，对应翻译包会被忽略。
+- `TargetModID` 不能指向另一个 I18n 翻译包，也不能指向翻译包自己；指向加载器自身是允许的例外。
 - 会改变按翻译键获取到的文本以及 `ContainsKey` 的结果；不会改变 `GetKeys`、`GetTranslations` 等翻译列表查询结果。
 - 只处理使用 SMAPI 翻译接口的文本；游戏本体文本、`Strings/*` 数据或未使用该接口的文本不会被覆盖。
 - 目标模组如果在启动时缓存了文本，覆盖可能不会生效。
