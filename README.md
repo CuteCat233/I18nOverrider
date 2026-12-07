@@ -68,7 +68,7 @@ Mods/
 - `ContentPackFor.UniqueID` 固定为 `CuteCat233.I18nOverrider`。
 - `Custom.I18nOverrider.TargetModID` 填目标模组的 `UniqueID`，也可以指向内容包的 `UniqueID`（例如 `FlashShifter.StardewValleyExpandedCP`），或者指向加载器自身 `CuteCat233.I18nOverrider`。一个翻译包只能声明一个目标。
 - 指向加载器自身时，可以补充或覆盖 I18n Overrider 自己的菜单文本（键为 `config.note`、`config.section.target`、`config.rank.highest`、`config.rank.lowest`）。不能指向另一个 I18n 翻译包，也不能指向翻译包自己。
-- `UpdateKeys` 留空 `[]` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以填写自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409" ]`，SMAPI 会据此提示新版本。
+- `UpdateKeys` 留空 `[]` 表示不检查更新；如果翻译包也发布在 Nexus 上，可以填写自己的 `"Nexus:<模组 ID>"`。加载器自己的 manifest 使用 `"UpdateKeys": [ "Nexus:56409", "GitHub:CuteCat233/I18nOverrider" ]`，SMAPI 会据此提示新版本。
 
 ### i18n 文本
 
