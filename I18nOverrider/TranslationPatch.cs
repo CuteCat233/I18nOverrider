@@ -106,6 +106,86 @@ namespace I18nOverrider
             }
         }
 
+        /// <summary>Apply overrides for the <c>GetKeys()</c> method.</summary>
+        /// <param name="__instance">The translation helper instance.</param>
+        /// <param name="__result">The original keys, extended with override-only keys.</param>
+        public static void GetKeysPostfix(object __instance, ref IEnumerable<string> __result)
+        {
+            try
+            {
+                if (IsResolving || __instance is not ITranslationHelper helper || __result is null)
+                    return;
+                if (!TryGetEntries(helper, out IContentPack?[] entries))
+                    return;
+
+                List<string> keys = new(__result);
+                HashSet<string> seen = new(keys, StringComparer.OrdinalIgnoreCase);
+                List<string> packKeys = GetPackKeys(helper, entries);
+                packKeys.Sort(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string key in packKeys)
+                {
+                    if (string.IsNullOrEmpty(key) || seen.Contains(key))
+                        continue;
+
+                    if (Resolve(helper, key, tokens: null) is not null)
+                    {
+                        keys.Add(key);
+                        seen.Add(key);
+                    }
+                }
+
+                __result = keys.ToArray();
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+            }
+        }
+
+        /// <summary>Apply overrides for the <c>GetTranslations()</c> method.</summary>
+        /// <param name="__instance">The translation helper instance.</param>
+        /// <param name="__result">The original translations, with overridden values and new keys.</param>
+        public static void GetTranslationsPostfix(object __instance, ref IEnumerable<Translation> __result)
+        {
+            try
+            {
+                if (IsResolving || __instance is not ITranslationHelper helper || __result is null)
+                    return;
+                if (!TryGetEntries(helper, out IContentPack?[] entries))
+                    return;
+
+                List<Translation> original = new(__result);
+                HashSet<string> originalKeys = new(original.Select(translation => translation.Key), StringComparer.OrdinalIgnoreCase);
+                List<Translation> result = new(original.Count);
+
+                foreach (Translation translation in original)
+                {
+                    Translation? replacement = Resolve(helper, translation.Key, tokens: null);
+                    result.Add(replacement ?? translation);
+                }
+
+                List<string> packKeys = GetPackKeys(helper, entries);
+                packKeys.Sort(StringComparer.OrdinalIgnoreCase);
+
+                foreach (string key in packKeys)
+                {
+                    if (string.IsNullOrEmpty(key) || originalKeys.Contains(key))
+                        continue;
+
+                    Translation? replacement = Resolve(helper, key, tokens: null);
+                    if (replacement is not null)
+                        result.Add(replacement);
+                }
+
+                __result = result.ToArray();
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+            }
+        }
+
 
         /*********
         ** Private methods
@@ -117,12 +197,7 @@ namespace I18nOverrider
         /// <returns>Returns the replacement translation, or <c>null</c> to keep the original.</returns>
         private static Translation? Resolve(ITranslationHelper helper, string key, object? tokens)
         {
-            string modId = helper.ModID;
-            if (string.IsNullOrWhiteSpace(modId))
-                return null;
-            if (OwnedPackIds.Contains(modId))
-                return null;
-            if (!EntriesByTarget.TryGetValue(modId, out IContentPack?[]? entries))
+            if (!TryGetEntries(helper, out IContentPack?[] entries))
                 return null;
 
             IsResolving = true;
@@ -160,6 +235,59 @@ namespace I18nOverrider
             }
 
             return null;
+        }
+
+        /// <summary>Get the candidates configured for a translation helper.</summary>
+        /// <param name="helper">The translation helper to look up.</param>
+        /// <param name="entries">The candidates in lookup order, if any.</param>
+        /// <returns>Returns whether the helper belongs to a configured target.</returns>
+        private static bool TryGetEntries(ITranslationHelper helper, out IContentPack?[] entries)
+        {
+            entries = Array.Empty<IContentPack?>();
+
+            string modId = helper.ModID;
+            if (string.IsNullOrWhiteSpace(modId) || OwnedPackIds.Contains(modId))
+                return false;
+
+            if (!EntriesByTarget.TryGetValue(modId, out IContentPack?[]? found))
+                return false;
+
+            entries = found;
+            return true;
+        }
+
+        /// <summary>Get the keys the translation packs can provide for the current locale.</summary>
+        /// <param name="helper">The target's translation helper.</param>
+        /// <param name="entries">The candidates in lookup order.</param>
+        /// <returns>Returns the distinct pack keys.</returns>
+        private static List<string> GetPackKeys(ITranslationHelper helper, IContentPack?[] entries)
+        {
+            List<string> keys = new();
+            HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+
+            IsResolving = true;
+            try
+            {
+                foreach (IContentPack? pack in entries)
+                {
+                    if (pack is null)
+                        continue;
+                    if (!string.Equals(pack.Translation.Locale, helper.Locale, StringComparison.OrdinalIgnoreCase))
+                        continue;
+
+                    foreach (string key in pack.Translation.GetKeys())
+                    {
+                        if (!string.IsNullOrEmpty(key) && seen.Add(key))
+                            keys.Add(key);
+                    }
+                }
+            }
+            finally
+            {
+                IsResolving = false;
+            }
+
+            return keys;
         }
 
         /// <summary>Get whether the target mod itself has a translation for the key in the game's current language (ignoring the default fallback).</summary>
