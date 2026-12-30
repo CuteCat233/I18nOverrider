@@ -186,6 +186,118 @@ namespace I18nOverrider
             }
         }
 
+        /// <summary>Apply overrides for the <c>GetInAllLocales(string, bool)</c> method.</summary>
+        /// <param name="__instance">The translation helper instance.</param>
+        /// <param name="key">The translation key.</param>
+        /// <param name="withFallback">Whether to include fallback translations.</param>
+        /// <param name="__result">The original per-locale translations, merged with pack overrides.</param>
+        public static void GetInAllLocalesPostfix(object __instance, string key, bool withFallback, ref IDictionary<string, Translation> __result)
+        {
+            try
+            {
+                if (IsResolving || __instance is not ITranslationHelper helper || key is null || __result is null)
+                    return;
+                if (!TryGetEntries(helper, out IContentPack?[] entries))
+                    return;
+
+                Dictionary<string, Translation> original = new(__result, StringComparer.OrdinalIgnoreCase);
+                Dictionary<string, Translation> targetExact;
+                Dictionary<string, Translation>?[] packResults = new Dictionary<string, Translation>?[entries.Length];
+
+                IsResolving = true;
+                try
+                {
+                    // capture the target's own exact-locale values without re-entering this postfix
+                    targetExact = new(helper.GetInAllLocales(key, withFallback: false), StringComparer.OrdinalIgnoreCase);
+
+                    for (int i = 0; i < entries.Length; i++)
+                    {
+                        IContentPack? pack = entries[i];
+                        if (pack is null)
+                            continue;
+                        if (!string.Equals(pack.Translation.Locale, helper.Locale, StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        packResults[i] = new(pack.Translation.GetInAllLocales(key, withFallback), StringComparer.OrdinalIgnoreCase);
+                    }
+                }
+                finally
+                {
+                    IsResolving = false;
+                }
+
+                // collect every locale any candidate can provide
+                List<string> locales = new();
+                HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+                foreach (string locale in original.Keys)
+                {
+                    if (seen.Add(locale))
+                        locales.Add(locale);
+                }
+                foreach (Dictionary<string, Translation>? packResult in packResults)
+                {
+                    if (packResult is null)
+                        continue;
+
+                    foreach (string locale in packResult.Keys)
+                    {
+                        if (seen.Add(locale))
+                            locales.Add(locale);
+                    }
+                }
+
+                Dictionary<string, Translation> merged = new(StringComparer.OrdinalIgnoreCase);
+                foreach (string locale in locales)
+                {
+                    Translation? selected = null;
+
+                    for (int i = 0; i < entries.Length; i++)
+                    {
+                        IContentPack? pack = entries[i];
+                        if (pack is null)
+                        {
+                            // the target's own slot: last always wins; earlier slots win only for
+                            // locales where the target really defines its own text
+                            if (i == entries.Length - 1)
+                            {
+                                original.TryGetValue(locale, out selected);
+                                break;
+                            }
+
+                            if (targetExact.TryGetValue(locale, out Translation? exactValue))
+                            {
+                                selected = original.TryGetValue(locale, out Translation? originalValue)
+                                    ? originalValue
+                                    : exactValue;
+                                break;
+                            }
+
+                            continue;
+                        }
+
+                        if (packResults[i]?.TryGetValue(locale, out Translation? candidate) == true && candidate.HasValue())
+                        {
+                            selected = candidate;
+                            break;
+                        }
+                    }
+
+                    // if no earlier candidate won, keep the target's own value (including fallback)
+                    if (selected is null && original.TryGetValue(locale, out Translation? fallback))
+                        selected = fallback;
+
+                    if (selected is not null)
+                        merged[locale] = selected;
+                }
+
+                __result = merged;
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+            }
+        }
+
 
         /*********
         ** Private methods

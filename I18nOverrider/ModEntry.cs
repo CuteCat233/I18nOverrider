@@ -293,9 +293,10 @@ namespace I18nOverrider
                 MethodInfo? containsKeyMethod = helperType.GetMethod("ContainsKey", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string) }, modifiers: null);
                 MethodInfo? getKeysMethod = helperType.GetMethod("GetKeys", BindingFlags.Public | BindingFlags.Instance, binder: null, types: Type.EmptyTypes, modifiers: null);
                 MethodInfo? getTranslationsMethod = helperType.GetMethod("GetTranslations", BindingFlags.Public | BindingFlags.Instance, binder: null, types: Type.EmptyTypes, modifiers: null);
-                if (getMethod is null || getTokensMethod is null || containsKeyMethod is null || getKeysMethod is null || getTranslationsMethod is null)
+                MethodInfo? getInAllLocalesMethod = helperType.GetMethod("GetInAllLocales", BindingFlags.Public | BindingFlags.Instance, binder: null, types: new[] { typeof(string), typeof(bool) }, modifiers: null);
+                if (getMethod is null || getTokensMethod is null || containsKeyMethod is null || getKeysMethod is null || getTranslationsMethod is null || getInAllLocalesMethod is null)
                 {
-                    Monitor.Log("Couldn't find all required TranslationHelper methods (Get overloads, ContainsKey, GetKeys, GetTranslations); translation overrides are disabled.", LogLevel.Error);
+                    Monitor.Log("Couldn't find all required TranslationHelper methods (Get overloads, ContainsKey, GetKeys, GetTranslations, GetInAllLocales); translation overrides are disabled.", LogLevel.Error);
                     return false;
                 }
 
@@ -304,6 +305,7 @@ namespace I18nOverrider
                 HarmonyMethod containsKeyPostfix = CreatePatchMethod(nameof(TranslationPatch.ContainsKeyPostfix));
                 HarmonyMethod getKeysPostfix = CreatePatchMethod(nameof(TranslationPatch.GetKeysPostfix));
                 HarmonyMethod getTranslationsPostfix = CreatePatchMethod(nameof(TranslationPatch.GetTranslationsPostfix));
+                HarmonyMethod getInAllLocalesPostfix = CreatePatchMethod(nameof(TranslationPatch.GetInAllLocalesPostfix));
                 Harmony harmony = new(ModManifest.UniqueID);
 
                 try
@@ -313,6 +315,7 @@ namespace I18nOverrider
                     harmony.Patch(containsKeyMethod, postfix: containsKeyPostfix);
                     harmony.Patch(getKeysMethod, postfix: getKeysPostfix);
                     harmony.Patch(getTranslationsMethod, postfix: getTranslationsPostfix);
+                    harmony.Patch(getInAllLocalesMethod, postfix: getInAllLocalesPostfix);
                 }
                 catch
                 {
@@ -321,11 +324,12 @@ namespace I18nOverrider
                     TryUnpatch(harmony, containsKeyMethod);
                     TryUnpatch(harmony, getKeysMethod);
                     TryUnpatch(harmony, getTranslationsMethod);
+                    TryUnpatch(harmony, getInAllLocalesMethod);
                     throw;
                 }
 
                 _harmony = harmony;
-                Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get, ContainsKey, GetKeys, and GetTranslations.", LogLevel.Trace);
+                Monitor.Log("Applied Harmony postfixes to TranslationHelper.Get, ContainsKey, GetKeys, GetTranslations, and GetInAllLocales.", LogLevel.Trace);
                 return true;
             }
             catch (Exception ex)
