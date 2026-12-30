@@ -81,10 +81,23 @@ namespace I18nOverrider
             IModInfo? targetInfo = this.Helper.ModRegistry.Get(targetId);
             string targetName = targetInfo?.Manifest.Name ?? targetId;
 
-            List<OrderEntry> entries = OrderBuilder.Build(targetId, packs, this.Config);
+            List<OrderEntry> entries = OrderBuilder.Build(targetId, packs, this.Config, includeDisabled: true);
             string[] ranks = Enumerable.Range(1, entries.Count).Select(p => p.ToString()).ToArray();
 
             api.AddSectionTitle(this.Mod.ModManifest, () => this.Helper.Translation.Get("config.section.target", new { name = targetName }), () => targetId);
+
+            foreach (IContentPack pack in packs.OrderBy(p => p.Manifest.Name, StringComparer.OrdinalIgnoreCase))
+            {
+                string packId = pack.Manifest.UniqueID;
+                api.AddBoolOption(
+                    mod: this.Mod.ModManifest,
+                    getValue: () => !this.Config.IsPackDisabled(packId),
+                    setValue: value => this.Config.SetPackEnabled(packId, value),
+                    name: () => this.Helper.Translation.Get("config.pack.enabled", new { name = pack.Manifest.Name }),
+                    tooltip: () => this.Helper.Translation.Get("config.pack.tooltip", new { id = packId }),
+                    fieldId: $"enabled:{targetId}:{packId}"
+                );
+            }
 
             foreach (OrderEntry entry in entries)
             {
@@ -110,7 +123,7 @@ namespace I18nOverrider
         private List<string> GetOrder(string targetId)
         {
             return OrderBuilder
-                .Build(targetId, this.PacksByTarget[targetId], this.Config)
+                .Build(targetId, this.PacksByTarget[targetId], this.Config, includeDisabled: true)
                 .Select(entry => entry.Id)
                 .ToList();
         }
@@ -165,6 +178,7 @@ namespace I18nOverrider
         {
             this.PendingRanks.Clear();
             this.Config.Order.Clear();
+            this.Config.DisabledPacks = Array.Empty<string>();
             this.ApplyOrder();
         }
 
@@ -172,6 +186,7 @@ namespace I18nOverrider
         private void SaveConfig()
         {
             this.ApplyPendingRanks();
+            this.ApplyOrder();
             this.Helper.WriteConfig(this.Config);
         }
 
@@ -198,11 +213,9 @@ namespace I18nOverrider
             }
 
             this.PendingRanks.Clear();
-            this.ApplyOrder();
         }
     }
 }
-
 
 
 

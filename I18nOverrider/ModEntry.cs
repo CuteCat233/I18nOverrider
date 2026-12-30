@@ -110,6 +110,7 @@ namespace I18nOverrider
 
             config ??= new ModConfig();
             config.Order ??= new Dictionary<string, string[]>();
+            config.DisabledPacks ??= Array.Empty<string>();
 
             Dictionary<string, string[]> normalized = new(StringComparer.OrdinalIgnoreCase);
             foreach ((string targetId, string[] order) in config.Order)
@@ -119,6 +120,12 @@ namespace I18nOverrider
             }
 
             config.Order = normalized;
+            config.DisabledPacks = config.DisabledPacks
+                .Where(packId => !string.IsNullOrWhiteSpace(packId))
+                .Select(packId => packId.Trim())
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+
             return config;
         }
 

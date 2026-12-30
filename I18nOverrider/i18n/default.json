@@ -1,6 +1,8 @@
 {
-  "config.note": "Takes effect after saving and closing; some mods need a game restart. When ranks are equal, they are sorted by unique ID (the mod's own text goes last).",
+  "config.note": "Takes effect after saving and closing; some mods need a game restart. When ranks are equal, they are sorted by unique ID (the mod's own text goes last). Unchecking a pack temporarily disables it without removing its files.",
   "config.section.target": "Target: {{name}}",
   "config.rank.highest": "{{rank}} (highest)",
-  "config.rank.lowest": "{{rank}} (lowest)"
+  "config.rank.lowest": "{{rank}} (lowest)",
+  "config.pack.enabled": "Enabled: {{name}}",
+  "config.pack.tooltip": "Uncheck to temporarily disable this translation pack without removing its files. ID: {{id}}"
 }

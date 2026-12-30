@@ -19,8 +19,9 @@ namespace I18nOverrider
         /// <param name="targetId">The target mod's unique ID.</param>
         /// <param name="packs">The translation packs for the target, in default order.</param>
         /// <param name="config">The mod configuration.</param>
+        /// <param name="includeDisabled">Whether to include packs disabled in the config.</param>
         /// <returns>Returns the ordered candidates, highest priority first.</returns>
-        public static List<OrderEntry> Build(string targetId, IReadOnlyList<IContentPack> packs, ModConfig config)
+        public static List<OrderEntry> Build(string targetId, IReadOnlyList<IContentPack> packs, ModConfig config, bool includeDisabled = false)
         {
             List<OrderEntry> entries = new();
             HashSet<string> added = new(StringComparer.OrdinalIgnoreCase);
@@ -46,6 +47,11 @@ namespace I18nOverrider
                         added.Remove(id);
                         continue;
                     }
+                    if (!includeDisabled && config.IsPackDisabled(pack.Manifest.UniqueID))
+                    {
+                        added.Remove(id);
+                        continue;
+                    }
 
                     entries.Add(new OrderEntry(pack.Manifest.UniqueID, pack));
                 }
@@ -54,6 +60,9 @@ namespace I18nOverrider
             // then any packs the user didn't list, in the default order
             foreach (IContentPack pack in packs)
             {
+                if (!includeDisabled && config.IsPackDisabled(pack.Manifest.UniqueID))
+                    continue;
+
                 if (added.Add(pack.Manifest.UniqueID))
                     entries.Add(new OrderEntry(pack.Manifest.UniqueID, pack));
             }

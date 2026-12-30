@@ -1,6 +1,8 @@
 {
-  "config.note": "保存关闭后生效，部分模组需重启游戏生效。名次相同时按 UniqueID 排序，@self 排最后。",
+  "config.note": "保存关闭后生效，部分模组需重启游戏生效。名次相同时按 UniqueID 排序，@self 排最后。取消勾选可临时停用翻译包，不会删除文件。",
   "config.section.target": "目标：{{name}}",
   "config.rank.highest": "{{rank}}（最高）",
-  "config.rank.lowest": "{{rank}}（最低）"
+  "config.rank.lowest": "{{rank}}（最低）",
+  "config.pack.enabled": "启用：{{name}}",
+  "config.pack.tooltip": "取消勾选可临时停用此翻译包，不会删除文件。ID：{{id}}"
 }
