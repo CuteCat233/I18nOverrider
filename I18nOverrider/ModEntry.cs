@@ -39,6 +39,7 @@ namespace I18nOverrider
         {
             _helper = helper;
             _config = this.LoadConfig(helper);
+            AuditCommand.Register(helper, Monitor, () => _packsByTarget, () => _config);
 
             bool hasTargets = this.LoadTranslationPacks(helper);
             if (!hasTargets)

@@ -20,12 +20,19 @@ namespace I18nOverrider
         /// <summary>The unique IDs of the loader's own translation packs.</summary>
         private static HashSet<string> OwnedPackIds = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>The translation helpers observed at runtime, indexed by mod ID.</summary>
+        private static readonly Dictionary<string, ITranslationHelper> HelpersByModId = new(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>The number of patch errors logged so far.</summary>
         private static int ErrorCount;
 
         /// <summary>Whether the current thread is already resolving an override.</summary>
         [ThreadStatic]
         private static bool IsResolving;
+
+        /// <summary>Whether the current thread is temporarily bypassing all overrides for auditing.</summary>
+        [ThreadStatic]
+        private static bool IsBypassing;
 
 
         /*********
@@ -43,6 +50,34 @@ namespace I18nOverrider
             ErrorCount = 0;
         }
 
+        /// <summary>Get a translation helper observed at runtime.</summary>
+        /// <param name="modId">The mod's unique ID.</param>
+        /// <param name="helper">The translation helper, if found.</param>
+        /// <returns>Returns whether a helper was found.</returns>
+        public static bool TryGetHelper(string modId, out ITranslationHelper helper)
+        {
+            lock (HelpersByModId)
+                return HelpersByModId.TryGetValue(modId, out helper!);
+        }
+
+        /// <summary>Run an action with all translation overrides temporarily bypassed on this thread.</summary>
+        /// <typeparam name="T">The return type.</typeparam>
+        /// <param name="action">The action to run.</param>
+        /// <returns>Returns the action's result.</returns>
+        public static T RunWithoutOverrides<T>(Func<T> action)
+        {
+            bool previous = IsBypassing;
+            IsBypassing = true;
+            try
+            {
+                return action();
+            }
+            finally
+            {
+                IsBypassing = previous;
+            }
+        }
+
         /// <summary>Apply overrides for the <c>Get(string)</c> overload.</summary>
         /// <param name="__instance">The translation helper instance.</param>
         /// <param name="key">The translation key.</param>
@@ -51,7 +86,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (IsResolving || __result is null || __instance is not ITranslationHelper helper || key is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (IsResolving || IsBypassing || __result is null || key is null)
                     return;
 
                 Translation? replacement = Resolve(helper, key, tokens: null);
@@ -73,7 +112,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (IsResolving || __result is null || __instance is not ITranslationHelper helper || key is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (IsResolving || IsBypassing || __result is null || key is null)
                     return;
 
                 Translation? replacement = Resolve(helper, key, tokens);
@@ -94,7 +137,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (__result || IsResolving || __instance is not ITranslationHelper helper || key is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (__result || IsResolving || IsBypassing || key is null)
                     return;
 
                 if (Resolve(helper, key, tokens: null) is not null)
@@ -113,7 +160,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (IsResolving || __instance is not ITranslationHelper helper || __result is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (IsResolving || IsBypassing || __result is null)
                     return;
                 if (!TryGetEntries(helper, out IContentPack?[] entries))
                     return;
@@ -150,7 +201,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (IsResolving || __instance is not ITranslationHelper helper || __result is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (IsResolving || IsBypassing || __result is null)
                     return;
                 if (!TryGetEntries(helper, out IContentPack?[] entries))
                     return;
@@ -195,7 +250,11 @@ namespace I18nOverrider
         {
             try
             {
-                if (IsResolving || __instance is not ITranslationHelper helper || key is null || __result is null)
+                if (__instance is not ITranslationHelper helper)
+                    return;
+                CaptureHelper(helper);
+
+                if (IsResolving || IsBypassing || key is null || __result is null)
                     return;
                 if (!TryGetEntries(helper, out IContentPack?[] entries))
                     return;
@@ -309,8 +368,18 @@ namespace I18nOverrider
         /// <returns>Returns the replacement translation, or <c>null</c> to keep the original.</returns>
         private static Translation? Resolve(ITranslationHelper helper, string key, object? tokens)
         {
+            return ResolveWithSource(helper, key, tokens).Translation;
+        }
+
+        /// <summary>Get the override for a translation request and its source, if any.</summary>
+        /// <param name="helper">The translation helper handling the request.</param>
+        /// <param name="key">The translation key.</param>
+        /// <param name="tokens">The tokens passed by the caller, if any.</param>
+        /// <returns>Returns the replacement translation and source ID; source <see cref="OrderBuilder.SelfId"/> means the target's own text.</returns>
+        private static (Translation? Translation, string? Source) ResolveWithSource(ITranslationHelper helper, string key, object? tokens)
+        {
             if (!TryGetEntries(helper, out IContentPack?[] entries))
-                return null;
+                return (null, null);
 
             IsResolving = true;
             try
@@ -324,7 +393,7 @@ namespace I18nOverrider
                     if (pack is null)
                     {
                         if (i == entries.Length - 1 || HasOwnCurrentLocaleText(helper, key))
-                            return null;
+                            return (null, OrderBuilder.SelfId);
 
                         continue;
                     }
@@ -338,7 +407,7 @@ namespace I18nOverrider
                         : pack.Translation.Get(key, tokens);
 
                     if (candidate.HasValue())
-                        return candidate;
+                        return (candidate, pack.Manifest.UniqueID);
                 }
             }
             finally
@@ -346,7 +415,24 @@ namespace I18nOverrider
                 IsResolving = false;
             }
 
-            return null;
+            return (null, OrderBuilder.SelfId);
+        }
+
+        /// <summary>Get which candidate supplies the effective text for a key.</summary>
+        /// <param name="helper">The target's translation helper.</param>
+        /// <param name="key">The translation key.</param>
+        /// <returns>Returns the winning pack ID or <see cref="OrderBuilder.SelfId"/>; <c>null</c> if the helper isn't a configured target.</returns>
+        public static string? GetSource(ITranslationHelper helper, string key)
+        {
+            try
+            {
+                return ResolveWithSource(helper, key, tokens: null).Source;
+            }
+            catch (Exception ex)
+            {
+                ReportError(ex);
+                return null;
+            }
         }
 
         /// <summary>Get the candidates configured for a translation helper.</summary>
@@ -366,6 +452,21 @@ namespace I18nOverrider
 
             entries = found;
             return true;
+        }
+
+        /// <summary>Remember a translation helper for audit commands.</summary>
+        /// <param name="helper">The translation helper to remember.</param>
+        private static void CaptureHelper(ITranslationHelper helper)
+        {
+            string modId = helper.ModID;
+            if (string.IsNullOrWhiteSpace(modId))
+                return;
+
+            lock (HelpersByModId)
+            {
+                if (!HelpersByModId.ContainsKey(modId))
+                    HelpersByModId[modId] = helper;
+            }
         }
 
         /// <summary>Get the keys the translation packs can provide for the current locale.</summary>
